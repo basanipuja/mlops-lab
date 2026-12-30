@@ -1,6 +1,7 @@
 import argparse
 import os
 import pandas as pd
+import joblib
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import StandardScaler,MinMaxScaler
 
@@ -9,12 +10,14 @@ def preprocess(df,scaler="Standard",test_size=0.2,seed=42):
     X=df.drop(columns=["target"])
     y=df["target"]
     X_train,X_test,y_train,y_test=train_test_split(X,y,test_size=test_size,random_state=seed,stratify=y)
+    sc=None
     if scaler !="none":
         sc=StandardScaler() if scaler=="standard" else MinMaxScaler()
         cols=X_train.columns
         X_train=pd.DataFrame(sc.fit_transform(X_train), columns=cols,index=X_train.index)
         X_test=pd.DataFrame(sc.transform(X_test),columns=cols,index=X_test.index)
-    return X_train.assign(target=y_train),X_test.assign(target=y_test)
+    return X_train.assign(target=y_train),X_test.assign(target=y_test), sc
+
     
 if __name__=="__main__":
     p=argparse.ArgumentParser()
@@ -24,7 +27,9 @@ if __name__=="__main__":
     p.add_argument("--test-size",type=float,default=0.2)
     a=p.parse_args()
     os.makedirs(a.outdir,exist_ok=True)
-    train,test=preprocess(pd.read_csv(a.input),a.scaler,a.test_size)
+    train,test,sc=preprocess(pd.read_csv(a.input),a.scaler,a.test_size)
     train.to_csv(f"{a.outdir}/train.csv",index=False)
     test.to_csv(f"{a.outdir}/test.csv",index=False)
     print(f"scaler={a.scaler} train={train.shape} test={test.shape}")
+    if sc is not None:
+        joblib.dump(sc,os.path.join(a.outdir,"scaler.joblib"))
